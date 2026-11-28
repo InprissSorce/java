@@ -1,0 +1,503 @@
+package Matrices;
+
+/*
+
+The Matrix Class
+
+Operations implemented:
+1. addition
+2. scalar multiplication
+3. subtraction
+4. matrix multiplication
+5. transposition
+6. inversion
+
+*/
+
+import java.util.Arrays;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Scanner;
+
+public class Matrix {
+
+  private final double[][] rowList;
+  public int numRows;
+  public int numCols;
+
+  private static final double TOLERANCE = 0.0000001;
+
+  // Create a matrix will all entries initialized to 0.0.
+  public Matrix(int r, int c) {
+    double[][] elems = new double[r][c];
+    for (int i = 0; i < r; i++) {
+      for (int j = 0; j < c; j++) {
+        elems[i][j] = 0.0;
+      }
+    }
+    this.rowList = elems;
+    this.numRows = r;
+    this.numCols = c;
+  }
+
+  // Create a matrix with a 2D arrays of its elements.
+  public Matrix(double[][] rows) {
+    this.rowList = rows;
+    this.numRows = rows.length;
+    this.numCols = rows[0].length;
+  }
+  
+  // Return the data contained in a matrix as a 2D array of doubles.
+  public double[][] getElems() {
+    return this.rowList;
+  }
+
+  // Return element at r, c.
+  public double getElem(int r, int c) {
+    return this.rowList[r][c];
+  }
+
+  // Place element at r, c.
+  // This is a mutator.
+  public void putElem(double elem, int r, int c) {
+    this.rowList[r][c] = elem;
+  }
+
+  public boolean sameDims(Matrix second) {
+    Matrix first = this;
+    return first.numRows == second.numRows && first.numCols == second.numCols;
+  }
+
+  public void exchangeRows(int aRow, int anotherRow) {
+    double[] temp = this.rowList[aRow];
+    this.rowList[aRow] = this.rowList[anotherRow];
+    this.rowList[anotherRow] = temp;
+  }
+
+  public Matrix add(Matrix second) {
+    Matrix first = this;
+    if (!first.sameDims(second))
+      return null;
+    int r = first.numRows;
+    int c = first.numCols;
+    Matrix sum = new Matrix(r, c);
+    for (int i = 0; i < r; i++) {
+      for (int j = 0; j < c; j++) {
+        double sumElems = first.getElem(i, j) + second.getElem(i, j);
+        sum.putElem(sumElems, i, j);
+      }
+    }
+    return sum;
+  }
+
+  public Matrix scalarMult(double scalar) {
+    Matrix first = this;
+    int r = first.numRows;
+    int c = first.numCols;
+    Matrix product = new Matrix(r, c);
+    for (int i = 0; i < r; i++) {
+      for (int j = 0; j < c; j++) {
+        double elem = first.getElem(i, j) * scalar;
+        product.putElem(elem, i, j);
+      }
+    }
+    return product;
+  }
+
+  public Matrix subtr(Matrix second) {
+    Matrix first = this;
+    if (!first.sameDims(second))
+      return null;
+    return first.add(second.scalarMult(-1.0));
+  }
+
+  // Return row i as an array of doubles.
+  public double[] getRow(int i) {
+    int c = this.numCols;
+    double[] row = new double[c];
+    for (int j = 0; j < c; j++) {
+      row[j] = this.getElem(i, j);
+    }
+    return row;
+  }
+
+  // Return column i as an array of doubles.
+  public double[] getColumn(int i) {
+    int r = this.numRows;
+    double[] column = new double[r];
+    for (int j = 0; j < r; j++) {
+      column[j] = this.getElem(j, i);
+    }
+    return column;
+  }
+
+  public static double dotProduct(double[] a, double[] b) {
+    int n = a.length;
+    double prod = 0.0;
+    for (int i = 0; i < n; i++) {
+      prod += a[i] * b[i];
+    }
+    return prod;
+  }
+
+  public Matrix transpose() {
+    double[][] rows = new double[this.numCols][this.numRows];
+    for (int col = 0; col < this.numCols; col++) {
+      double[] thisColumn = this.getColumn(col);
+      rows[col] = thisColumn;
+    }
+    return new Matrix(rows);
+  }
+
+  public Matrix matMult(Matrix second) {
+    Matrix first = this;
+    int r1 = first.numRows;
+    int c1 = first.numCols;
+    int r2 = second.numRows;
+    int c2 = second.numCols;
+    if (c1 != r2)
+      return null;
+    Matrix productMatrix = new Matrix(r1, c2);
+    for (int i = 0; i < r1; i++) {
+      for (int j = 0; j < c2; j++) {
+        double currProd = dotProduct(first.getRow(i), second.getColumn(j));
+        productMatrix.putElem(currProd, i, j);
+      }
+    }
+    return productMatrix;
+  }
+
+  // Make and return the n by n identity matrix.
+  public static Matrix makeIdentity(int n) {
+    Matrix identity = new Matrix(n, n);
+    for (int i = 0; i < n; i++) {
+      identity.putElem(1, i, i);
+    }
+    return identity;
+  }
+
+  // Make and return a copy of a matrix.
+  public Matrix copyMatrix() {
+    int r = this.numRows;
+    int c = this.numCols;
+    Matrix copy = new Matrix(r, c);
+    for (int i = 0; i < r; i++) {
+      for (int j = 0; j < c; j++) {
+        double elem = this.getElem(i, j);
+        copy.putElem(elem, i, j);
+      }
+    }
+    return copy;
+  }
+
+  // Make and return the inverse of a matrix.
+  // Technique: perform elementary row operations
+  // until the identity matrix is produced, and
+  // perform those same operations on the identity
+  // matrix.
+  public Matrix getInverse() {
+    // n is the matrix size.
+    int n = this.numRows;
+    // Copy and then mutate that copy.
+    Matrix m = this.copyMatrix();
+    // Form the identity matrix of the same size.
+    // Opertions performed on m will also be performed on t.
+    // When done, t will be the inverse.
+    Matrix t = makeIdentity(n);
+    // Produce 0's below main diagonal.
+    // i is the row of the pivot.
+    for (int i = 0; i < n - 1; i++) {
+      double a = m.getElem(i, i);
+      // Attempt to find a non-zero element below a zero pivot.
+      // Bug fixed by Claude on 11.28.2026.
+      if (Math.abs(a) < TOLERANCE) {
+        boolean found = false;
+        for (int j = i + 1; j < n; j++) {
+          double b = m.getElem(j, i); // previous version: getElem(i, j)
+          if (Math.abs(b) > TOLERANCE) {
+            m.exchangeRows(j, i);
+            t.exchangeRows(j, i);
+            found = true;
+          }
+        }
+        if (!found)
+          return null;
+      }
+      a = m.getElem(i, i);
+      // j iterates through all rows below i
+      for (int j = i + 1; j < n; j++) {
+        double b = m.getElem(j, i);
+        double f = -1 * (b / a);
+        // k iterates through all elements in row j
+        for (int k = i; k < n; k++) {
+          double mElem = f * m.getElem(i, k) + m.getElem(j, k);
+          m.putElem(mElem, j, k);
+        }
+        for (int k = 0; k < n; k++) {
+          double tElem = f * t.getElem(i, k) + t.getElem(j, k);
+          t.putElem(tElem, j, k);
+        }
+      }
+    }
+    // Produce 0's above main diagonal.
+    for (int i = n - 1; i > 0; i--) {
+      double a = m.getElem(i, i);
+      if (Math.abs(a) < TOLERANCE)
+        return null; // no inverse exists
+      // j iterates through all rows above i
+      for (int j = i - 1; j >= 0; j--) {
+        double b = m.getElem(j, i);
+        double f = -1 * (b / a);
+        // k iterates through all elements in row j
+        for (int k = i; k >= 0; k--) {
+          double mElem = f * m.getElem(i, k) + m.getElem(j, k);
+          m.putElem(mElem, j, k);
+        }
+        for (int k = 0; k < n; k++) {
+          double tElem = f * t.getElem(i, k) + t.getElem(j, k);
+          t.putElem(tElem, j, k);
+        }
+      }
+    }
+    // We now have 0's everywhere execept the main diagonal.
+    // Last we must produce 1's on main diagonal.
+    for (int i = 0; i < n; i++) {
+      double f = 1 / m.getElem(i, i);
+      for (int j = 0; j < n; j++) {
+        double mElem = f * m.getElem(i, j);
+        m.putElem(mElem, i, j);
+        double tElem = f * t.getElem(i, j);
+        t.putElem(tElem, i, j);
+      }
+    }
+    return t;
+  }
+
+  public static double round(double value, int places) {
+    // from Stack Overflow
+    // stackoverflow.com/questions/2808535/round-a-double-to-2-decimal-places
+    if (places < 0)
+      throw new IllegalArgumentException();
+    long factor = (long) Math.pow(10, places);
+    value = value * factor;
+    long tmp = Math.round(value);
+    return (double) tmp / factor;
+  }
+
+  public String toString() {
+    Matrix m = this;
+    String stringRep = "";
+    for (int i = 0; i < m.numRows; i++) {
+      for (int j = 0; j < m.numCols; j++) {
+        double currElem = m.getElem(i, j);
+        currElem = round(currElem, 4);
+        stringRep += "" + currElem;
+        if (j < m.numCols - 1) {
+          stringRep += "  ";
+        }
+      }
+      if (i < m.numRows - 1) {
+        stringRep += "\n";
+      }
+    }
+    return stringRep;
+  }
+  // The method below will when done read matrix data from a file.
+  public static ArrayList<Double> readDoubles(String fileName) {
+    ArrayList<Double> floats = new ArrayList<>();
+    File file = new File(fileName);
+    try (Scanner scanner = new Scanner(file)) {
+      while (scanner.hasNext()) {
+        if (scanner.hasNextDouble()) {
+          floats.add(scanner.nextDouble());
+        } else {
+        // Skip non-float tokens (like headers or text)
+        scanner.next(); 
+        }
+      }
+    } catch (FileNotFoundException e) {
+      System.err.println("File not found: " + e.getMessage());
+      }
+    return floats;
+  }
+
+  public static void main(String[] args) {
+    ArrayList<Double> fileContents = readDoubles("G:\\My Drive\\Java\\Matrices\\matrices.txt");
+    System.out.println(fileContents);
+    double[][] elemsA = { { -3.0, 2.0, 1.0 }, { 6.0, 7.0, 5.0 }, { -7.0, -8.0, -9.0 } }; // 3-by-3
+    Matrix A = new Matrix(elemsA);
+    double[][] elemsB = { { -11.0, 12.0, 13.0 }, { 14.0, -15.0, -16.0 }, { 17.0, -18.0, 19.0 } }; // 3-by-3
+    Matrix B = new Matrix(elemsB);
+    double[][] elemsC = { { 13.7, -14.5, 3.1, 4.4 }, { 18.7, -11.9, -13.3, 5.4 }, { -14.6, 2.9, -24.1, -26.0 } }; // 3-by-4
+    Matrix C = new Matrix(elemsC);
+    double[][] elemsD = { { 16.2, -14.3, 1.1 }, { 16.7, -18.0, -22.2 }, { -15.3, 18.2, -7.3 }, { -15.1, 21.1, 11.2 } }; // 4-by-3
+    Matrix D = new Matrix(elemsD);
+    Matrix E = new Matrix(4, 5); // 4-by-5 all O's
+
+    // The matrix below was not handled properly in initial version of getInverse().
+    // The bug was found by Claude on 11.26.2026.
+    double[][] elemsF = { {0, 0, 1}, {3, 0, 0}, {0, -1, 2} };
+    Matrix F = new Matrix(elemsF);
+
+    System.out.println("A few matrices:\n");
+    System.out.println("A");
+    System.out.println(A);
+    System.out.println("\nB");
+    System.out.println(B);
+    System.out.println("\nC");
+    System.out.println(C);
+    System.out.println("\nD");
+    System.out.println(D);
+    System.out.println("\nE");
+    System.out.println(E);
+    System.out.println("\nA + B");
+    System.out.println(A.add(B));
+
+    System.out.println("\nGet the elements of a matrix:");
+    System.out.println(Arrays.deepToString(A.getElems()));
+
+    System.out.println("\n-24.2 * A");
+    Matrix G = A.scalarMult(-24.2);
+    System.out.println(G);
+
+    System.out.println("\nGet row 1 from A:");
+    double[] aRow = A.getRow(1);
+    System.out.println(Arrays.toString(aRow));
+
+    System.out.println("\nGet column 2 from A:");
+    double[] aColumn = A.getColumn(2);
+    System.out.println(Arrays.toString(aColumn));
+
+    double[] a = { 2.2, 3.3, 4.4 };
+    double[] b = { -1.0, 2.0, 3.0 };
+    System.out.println("\nForm the dot product of two 1D arrays:");
+    double dotProd = dotProduct(a, b);
+    System.out.println(dotProd);
+
+    // System.out.println("\nSwitch rows 1 and 2 in C:");
+    // C.exchangeRows(1, 2);
+    // System.out.println(C);
+
+    System.out.println("\nThe transpose of C:");
+    Matrix transC = C.transpose();
+    System.out.println(transC);
+
+    System.out.println("\nA times B:");
+    System.out.println(A.matMult(B));
+
+    System.out.println("\nC times D:");
+    System.out.println(C.matMult(D));
+
+    System.out.println("\nD times C:");
+    System.out.println(D.matMult(C));
+
+    System.out.println("\nThe transpose of C times the transpose of D:");
+    System.out.println(C.transpose().matMult(D.transpose()));
+
+    System.out.println("\nB - (C * D) * A (done is one line):");
+    System.out.println(B.subtr((C.matMult(D)).matMult(A)));
+    System.out.println();
+    Matrix X = C.matMult(D);
+    Matrix Y = X.matMult(A);
+    Matrix Z = B.subtr(Y);
+
+    System.out.println("Now done in pieces:");
+    System.out.println(Z);
+
+    System.out.println("\nCreate a 4-by-4 identity matrix:");
+    Matrix identity = makeIdentity(4);
+    System.out.println(identity);
+
+    System.out.println("\nCopy a matrix:");
+    Matrix copyA = A.copyMatrix();
+    System.out.println(copyA);
+
+    System.out.println("\nProve that the copy has a different identity:");
+    System.out.println(A == copyA);
+
+    double[][] elemsH = { { -13.1, 22.2 }, { 7.3, -8.4 } };
+    Matrix H = new Matrix(elemsH);
+    System.out.println("\nMatrix whose inverse will be produced:");
+    System.out.println(H);
+    System.out.println("\nNow its inverse:");
+    Matrix inverseH = H.getInverse();
+    System.out.println(inverseH);
+    System.out.println("\nMultiply by its inverse:");
+    Matrix matTimesInverse = H.matMult(inverseH);
+    System.out.println(matTimesInverse);
+
+    double[][] elemsI = { { -1.9, 0.1, -1.8 }, { 2.7, 0.6, -1.5 }, { -5.4, -1.3, 0.2 } };
+    Matrix I = new Matrix(elemsI);
+    System.out.println("\nAnother matrix whose inverse will be computed:");
+    System.out.println(I);
+    System.out.println("\nNow its inverse:");
+    Matrix inverseI = I.getInverse();
+    System.out.println(inverseI);
+    System.out.println("\nMultiply by its inverse:");
+    matTimesInverse = I.matMult(inverseI);
+    System.out.println(matTimesInverse);
+
+    // Test for invertability.
+    double[][] elemsJ = { { 3.0, -2.0, 5.0 }, { 21.0, -29.0, -75.0 }, { 6.0, -7.0, -12.0 } };
+    Matrix J = new Matrix(elemsJ);
+    Matrix inverseJ = J.getInverse();
+    System.out.println("\nIs this matrix invertible?");
+    System.out.println(J);
+    if (inverseJ == null)
+      System.out.println("\nThe inverse does not exist.");
+    else {
+      System.out.println("\nYes! The inverse is:");
+      System.out.println(inverseJ);
+      System.out.println("\nNow multiply by the inverse:");
+      System.out.println(J.matMult(inverseJ));
+    }
+
+    double[][] elemsK = { { 2.0, -4.0, 6.0 }, { 34.0, -16.0, 48.0 }, { 6.0, -10.0, 14.0 } };
+    Matrix K = new Matrix(elemsK);
+    Matrix inverseK = K.getInverse();
+    System.out.println("\nIs this matrix invertible?");
+    System.out.println(K);
+    if (inverseK == null)
+      System.out.println("\nThe inverse does not exist.");
+    else {
+      System.out.println("\nYes! The inverse is:");
+      System.out.println(inverseK);
+      System.out.println("\nNow multiply by the inverse:");
+      System.out.println(K.matMult(inverseK));
+    }
+
+    double[][] elemsL = { { 13.0, -11.0, 12.0 }, { -4.0, 7.0, -5.0 }, { 9.0, -4.0, 7.0 } };
+    Matrix L = new Matrix(elemsL);
+    Matrix inverseL = L.getInverse();
+    System.out.println("\nIs this matrix invertible?");
+    System.out.println(L);
+    if (inverseL == null)
+      System.out.println("\nThe inverse does not exist.");
+    else {
+      System.out.println("\nYes! The inverse is:");
+      System.out.println(inverseL);
+      System.out.println("\nNow multiply by the inverse:");
+      System.out.println(L.matMult(inverseL));
+    }
+
+    System.out.println("\nNow for the inverse of a matrix where a row switch was necessary.");
+    double[][] elemsM = { { 0, 0, -7 }, { 0.3, 1.2, 0 }, { 1.7, 2.9, 1.0 } };
+    Matrix M = new Matrix(elemsM);
+    System.out.println("The matrix:");
+    System.out.println(M);
+    Matrix inverseM = M.getInverse();
+    System.out.println("\nIt's inverse:");
+    System.out.println(inverseM);
+
+    System.out.println("\nLast, let's test the matrix that Claude flagged as not handled properly in the previous version.");
+    System.out.println("The original:");
+    System.out.println(F);
+    Matrix inverseF = F.getInverse();
+    System.out.println("\nIt's inverse:");
+    System.out.println(inverseF);
+    System.out.println("\nVerify that we do indeed have the inverse:");
+    System.out.println(F.matMult(inverseF));
+  }
+}
